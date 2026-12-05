@@ -1,0 +1,5 @@
+[
+  {"id":"01-algebra", "operation":"solve", "expression":"x^2 - 5*x + 6", "variable":"x", "mode":"simples", "expected":"[2, 3]", "note":"Fatoração e raízes exatas."},
+  {"id":"02-limite-dominio", "operation":"limit", "expression":"sin(x)/x", "variable":"x", "point":"0", "mode":"avancado", "expected":"1", "note":"A expressão original não está definida em x=0; o limite existe e vale 1."},
+  {"id":"03-edo", "operation":"ode", "expression":"y' - y", "variable":"x", "initial":"y(0)=2", "mode":"avancado", "expected":"y(x) = 2*exp(x)", "note":"EDO linear de primeira ordem com condição inicial."}
+]
