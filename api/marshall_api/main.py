@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 DB = Path(os.environ.get('MARSHALL_DB', Path.home()/'.marshall'/'workspace.sqlite3'))
 DB.parent.mkdir(parents=True, exist_ok=True)
-app = FastAPI(title='MARSHALL Mathematical Workspace', version='0.2.0')
+app = FastAPI(title='MARSHALL Mathematical Workspace', version='0.3.0')
 app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173','http://127.0.0.1:5173'], allow_methods=['GET','POST','DELETE'], allow_headers=['Content-Type'])
 FUNCS={'sin':sp.sin,'cos':sp.cos,'tan':sp.tan,'exp':sp.exp,'log':sp.log,'sqrt':sp.sqrt,'abs':sp.Abs,'asin':sp.asin,'acos':sp.acos,'atan':sp.atan}
 CONSTS={'pi':sp.pi,'E':sp.E}
@@ -56,7 +56,7 @@ def db():
  c.execute('CREATE TABLE IF NOT EXISTS preferences(key TEXT PRIMARY KEY, value TEXT)'); return c
 
 @app.get('/api/health')
-def health():return {'status':'ok','version':'0.2.0','engine':'sympy','database':'sqlite'}
+def health():return {'status':'ok','version':'0.3.0','engine':'sympy','database':'sqlite'}
 
 @app.post('/api/solve')
 def solve(r:Request):

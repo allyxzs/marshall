@@ -1,17 +1,17 @@
-# Validation report — v0.2.0
+# Validation report — v0.3.0
 
-## Executed in this workspace
+## Executed for the interface update
 
-- `npm install --no-audit --no-fund` completed and produced the checked-in lockfile.
-- `npm run build` passed: TypeScript project build and Vite production bundle.
-- `PYTHONPATH=src:api python -m unittest discover -s tests -v` exercises the original three examples, guided payload secrecy, parser rejection, primitive verification, SQLite history and graph discontinuity gaps.
+- The full TypeScript source under `web/src` was bundled with esbuild (React, KaTeX) without errors.
+- A scripted Chromium session drove the bundled interface against the real route functions of `api/marshall_api/main.py` (SymPy, SQLite) and passed these checks: live preview and multiplication hint, backend error display, solve / limit / indefinite and definite integral results, *Verified* badge on antiderivatives, favorites, Guided mode withholding the answer and revealing it, Graph Studio hover and zoom, history search/delete/favorites, restoring the limit point when reopening, command palette, theme persistence across reload, sidebar collapse shortcut, and no horizontal overflow at 390 px.
+- All screenshots and the GIF in `assets/` were captured from that session.
 
-## Not validated here
+## Not executed here
 
-- Browser end-to-end tests and real runtime screenshots.
-- Full dependency audit, type checking beyond the production build, concurrency stress, memory/time isolation, and cross-platform behavior.
-- Browser UI of all requested screens (calculator, Lab, full history/settings, light theme, mobile screenshot). Several are partial or unimplemented.
+- `npm ci`, `vite build` and `tsc -b` with the real `@types/react` (no network in the build environment). A type check with minimal stand-in React types found no non-trivial errors, but CI is the authority.
+- The Python test suite with real FastAPI/pydantic. The backend logic was not modified in this release.
+- Firefox/Safari, real touch devices, screen-reader testing, and accessibility audits.
 
 ## Known technical constraints
 
-The web API AST parser allows scalar arithmetic, a bounded exponent, declared variables, constants `pi`/`E`, and a fixed list of one-argument functions. Graph points are sampled by SymPy substitution; poles/complex/non-finite values become gaps. The API does not claim detected extrema, roots, asymptotes, intersections or mathematical proof for CAS outputs. Verification status differentiates checks from inconclusive CAS outputs. The existing CLI EDO parser uses a separate parsing path and is not safe for untrusted inputs. No hard execution timeout or process memory isolation is implemented; keep the server on loopback.
+The web API AST parser allows scalar arithmetic, a bounded exponent, declared variables, the constants `pi`/`E`, and a fixed list of one-argument functions. Graph points are sampled by SymPy substitution. The API does not claim detected extrema, roots, asymptotes or proof for CAS outputs. No execution timeout or memory isolation exists; keep the server on loopback. The legacy CLI ODE parser is not safe for untrusted input.
