@@ -28,25 +28,35 @@ TRANSFORMS = standard_transformations + (implicit_multiplication_application, co
 
 
 def parse_safe(text: str, variables: set[str] = frozenset()) -> sp.Expr:
-    """Parse a conservative SymPy expression after a strict character/name allowlist."""
-    if not isinstance(text, str) or not text.strip() or len(text) > 500:
-        raise MarshallError("A expressão deve ser texto não vazio com até 500 caracteres.")
-    if not re.fullmatch(r"[A-Za-z0-9_+*/^().,\-\s]+", text):
-        raise MarshallError("Expressão contém caracteres não permitidos; use notação matemática compatível.")
-    names = set(re.findall(r"[A-Za-z_]\w*", text))
-    allowed = set(SAFE_FUNCS) | set(SAFE_CONSTS) | variables
-    unknown = names - allowed
-    if unknown:
-        raise MarshallError("Símbolo(s) não declarado(s): " + ", ".join(sorted(unknown)))
-    local = {**SAFE_FUNCS, **SAFE_CONSTS, **{n: sp.Symbol(n, real=True) for n in variables}}
-    try:
-        result = parse_expr(text, local_dict=local, global_dict={"Integer": sp.Integer, "Float": sp.Float,
-            "Rational": sp.Rational, "Symbol": sp.Symbol, "Add": sp.Add, "Mul": sp.Mul, "Pow": sp.Pow,
-            "Function": sp.Function}, transformations=TRANSFORMS, evaluate=True)
-    except Exception as exc:
-        raise MarshallError(f"Não foi possível interpretar a expressão: {exc}") from exc
-    if not isinstance(result, sp.Expr):
-        raise MarshallError("A entrada precisa representar uma expressão escalar.")
+    """Parse a bounded arithmetic AST; never evaluate source text as Python."""
+    if not isinstance(text, str) or not text.strip() or len(text) > 300:
+        raise MarshallError("A expressão deve ser texto não vazio com até 300 caracteres.")
+    try: tree=ast.parse(text.replace("^", "**"), mode="eval")
+    except SyntaxError as exc: raise MarshallError(f"Sintaxe inválida na coluna {exc.offset or 1}.") from exc
+    count=0
+    def convert(node):
+        nonlocal count
+        count+=1
+        if count>120: raise MarshallError("Expressão excede o limite de complexidade.")
+        if isinstance(node,ast.Constant) and isinstance(node.value,(int,float)):
+            return sp.Integer(node.value) if isinstance(node.value,int) else sp.Float(node.value)
+        if isinstance(node,ast.Name):
+            if node.id in variables:return sp.Symbol(node.id,real=True)
+            if node.id in SAFE_CONSTS:return SAFE_CONSTS[node.id]
+            raise MarshallError("Símbolo não declarado: "+node.id)
+        if isinstance(node,ast.BinOp) and type(node.op) in (ast.Add,ast.Sub,ast.Mult,ast.Div,ast.Pow):
+            a,b=convert(node.left),convert(node.right)
+            if isinstance(node.op,ast.Pow) and b.is_number and abs(float(b))>100: raise MarshallError("Expoente excede o limite de 100.")
+            if isinstance(node.op,ast.Add):return a+b
+            if isinstance(node.op,ast.Sub):return a-b
+            if isinstance(node.op,ast.Mult):return a*b
+            if isinstance(node.op,ast.Div):return a/b
+            return a**b
+        if isinstance(node,ast.UnaryOp) and isinstance(node.op,(ast.UAdd,ast.USub)):return convert(node.operand)*(-1 if isinstance(node.op,ast.USub) else 1)
+        if isinstance(node,ast.Call) and isinstance(node.func,ast.Name) and node.func.id in SAFE_FUNCS and not node.keywords and len(node.args)==1:return SAFE_FUNCS[node.func.id](convert(node.args[0]))
+        raise MarshallError("Use operadores aritméticos, variáveis declaradas e funções permitidas.")
+    result=convert(tree.body)
+    if not isinstance(result,sp.Expr):raise MarshallError("A entrada precisa ser uma expressão escalar.")
     return result
 
 
@@ -118,6 +128,11 @@ def solve_problem(problem: Problem) -> dict[str, Any]:
     mode = problem.mode.lower()
     if mode not in {"simples", "resumido", "avancado", "avançado", "guiado"}:
         raise MarshallError("Modo deve ser simples, resumido, avançado ou guiado.")
+    if mode == "guiado":
+        return {"operation": problem.operation.lower(), "mode": mode, "latex": None, "result": None,
+                "steps": ["Identifique a operação e a variável.", "Qual regra ou teorema se aplica?"],
+                "alerts": [], "verification": {"status": "not_verified"},
+                "response": "Pista: identifique a estrutura e escolha uma regra. A resposta final não foi calculada nem incluída. "}
     op, result, steps, alerts = _math(problem)
     answer = sp.latex(result) if isinstance(result, (sp.Basic, list, tuple)) else str(result)
     verification = ""
@@ -125,9 +140,7 @@ def solve_problem(problem: Problem) -> dict[str, Any]:
         x = sp.Symbol(problem.variable, real=True)
         parsed = parse_safe(problem.expression, {problem.variable})
         verification = "Checagem: " + sp.latex(sp.simplify(sp.diff(result, x) - parsed)) + " = 0" if not result.has(sp.Integral) else "Checagem simbólica indisponível para a primitiva formal."
-    if mode == "guiado":
-        content = ["**Pista:** identifique a operação e a variável antes de calcular.", "**Pergunta-chave:** qual regra ou teorema se aplica?", "A resposta final foi omitida para você praticar."]
-    elif mode == "resumido":
+    if mode == "resumido":
         content = ["**Estratégia:** " + (steps[0] if steps else "Aplicar simplificação simbólica."), "**Resultado:** $$" + answer + "$$"]
     elif mode in {"avancado", "avançado"}:
         content = ["**Formulação:** operação `" + op + "` em `" + problem.variable + "`.", "**Justificativa:** " + " ".join(steps), "**Resultado exato:** $$" + answer + "$$"]

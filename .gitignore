@@ -1,6 +1,11 @@
 __pycache__/
 *.py[cod]
 .venv/
-build/
-dist/
-*.egg-info/
+venv/
+.env
+*.sqlite3
+*.db
+web/node_modules/
+web/dist/
+web/.vite/
+.pytest_cache/
